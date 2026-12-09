@@ -401,6 +401,19 @@ fn test_with_empty_static_set() {
     assert_eq!(atom, test_atom2!("        "));
 }
 
+/// https://github.com/servo/string-cache/pull/316
+#[test]
+#[should_panic]
+fn test_deliberate_bad_inputs_to_internal_api_is_not_unsound() {
+    println!("{}", Atom::pack_inline(0x42fffffffffff7, 0));
+}
+
+#[test]
+#[should_panic]
+fn test2_deliberate_bad_inputs_to_internal_api_is_not_unsound() {
+    println!("{}", Atom::pack_inline(0, 15));
+}
+
 #[cfg(test)]
 #[path = "common-usage.rs"]
 mod common_usage;
