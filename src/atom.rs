@@ -9,7 +9,6 @@
 
 use crate::dynamic_set::{Entry, dynamic_set};
 use crate::static_sets::StaticAtomSet;
-use debug_unreachable::debug_unreachable;
 
 use std::borrow::Cow;
 use std::cmp::Ordering::{self, Equal};
@@ -143,6 +142,9 @@ impl<Static> Atom<Static> {
             n = n.to_le() << 8;
         }
 
+        assert!((len as usize) <= MAX_INLINE_LEN);
+        // Clear tag and length bits from n to prevent callers from injecting invalid metadata
+        n &= !(TAG_MASK | LEN_MASK);
         let data: u64 = (INLINE_TAG as u64) | ((len as u64) << LEN_OFFSET) | n;
         Self {
             // INLINE_TAG ensures this is never zero
@@ -206,7 +208,7 @@ impl<Static: StaticAtomSet> Atom<Static> {
             }
             STATIC_TAG => Static::get().hashes[self.static_index() as usize],
             INLINE_TAG => self.unsafe_data.get(),
-            _ => unsafe { debug_unreachable!() },
+            _ => unreachable!("invalid Atom tag"),
         }
     }
 
@@ -339,7 +341,7 @@ impl<Static: StaticAtomSet> ops::Deref for Atom<Static> {
                     str::from_utf8_unchecked(src.get_unchecked(..(len as usize)))
                 }
                 STATIC_TAG => Static::get().atoms[self.static_index() as usize],
-                _ => debug_unreachable!(),
+                _ => unreachable!("invalid Atom tag"),
             }
         }
     }
@@ -348,13 +350,11 @@ impl<Static: StaticAtomSet> ops::Deref for Atom<Static> {
 impl<Static: StaticAtomSet> fmt::Debug for Atom<Static> {
     #[inline]
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let ty_str = unsafe {
-            match self.tag() {
-                DYNAMIC_TAG => "dynamic",
-                INLINE_TAG => "inline",
-                STATIC_TAG => "static",
-                _ => debug_unreachable!(),
-            }
+        let ty_str = match self.tag() {
+            DYNAMIC_TAG => "dynamic",
+            INLINE_TAG => "inline",
+            STATIC_TAG => "static",
+            _ => unreachable!("invalid Atom tag"),
         };
 
         write!(f, "Atom('{}' type={})", self, ty_str)
